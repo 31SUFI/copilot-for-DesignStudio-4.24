@@ -4,12 +4,9 @@
 package com.microsoft.copilot.eclipse.ui.handlers;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.StringWriter;
 import java.net.URISyntaxException;
 import java.net.URL;
 
@@ -19,9 +16,6 @@ import org.eclipse.core.commands.ExecutionException;
 import org.eclipse.core.runtime.FileLocator;
 import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.URIUtil;
-import org.eclipse.mylyn.wikitext.markdown.MarkdownLanguage;
-import org.eclipse.mylyn.wikitext.parser.MarkupParser;
-import org.eclipse.mylyn.wikitext.parser.builder.HtmlDocumentBuilder;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.ide.IDE;
@@ -39,7 +33,6 @@ public class ShowWhatIsNewHandler extends AbstractHandler {
 
   private static final String WHATISNEW_RESOURCES_PATH = "intro/whatsnew";
   private static final String WHATISNEW_FILE_NAME = "WHATISNEW.md";
-  private static final String HTML_EDITOR_ID = "org.eclipse.ui.browser.editor";
   private static final String FALLBACK_EDITOR_ID = "org.eclipse.ui.DefaultTextEditor";
 
   @Override
@@ -51,12 +44,7 @@ public class ShowWhatIsNewHandler extends AbstractHandler {
       }
 
       File markdownFile = new File(changelogResources, WHATISNEW_FILE_NAME);
-
-      String markdownContent = readMarkdownFile(markdownFile);
-      String htmlContent = convertMarkdownToHtml(markdownContent);
-      File htmlFile = createHtmlFile(markdownFile, htmlContent);
-
-      openHtmlFileInEditor(htmlFile, markdownFile);
+      openMarkdownFileInEditor(markdownFile);
     } catch (Exception e) {
       CopilotCore.LOGGER.error("Failed to process changelog", e);
     }
@@ -88,67 +76,11 @@ public class ShowWhatIsNewHandler extends AbstractHandler {
   }
 
   /**
-   * Reads the content of the markdown file.
+   * Opens the Markdown file in the Eclipse editor.
    *
-   * @param file The markdown file to read.
-   * @return The content of the file as a string
-   * @throws IOException if there's an error reading the file
+   * @param markdownFile The Markdown file to open.
    */
-  private String readMarkdownFile(File file) throws IOException {
-    StringBuilder content = new StringBuilder();
-    try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-      String line;
-      while ((line = reader.readLine()) != null) {
-        content.append(line).append("\n");
-      }
-    }
-    return content.toString();
-  }
-
-  /**
-   * Converts markdown content to HTML.
-   *
-   * @param markdown The markdown content to convert.
-   * @return The converted HTML content
-   */
-  private String convertMarkdownToHtml(String markdown) {
-    StringWriter writer = new StringWriter();
-    HtmlDocumentBuilder builder = new HtmlDocumentBuilder(writer);
-    builder.setEmitAsDocument(true);
-
-    MarkupParser markupParser = new MarkupParser(new MarkdownLanguage());
-    markupParser.setBuilder(builder);
-    markupParser.parse(markdown);
-
-    return writer.toString();
-  }
-
-  /**
-   * Creates an HTML file based on the markdown file path.
-   *
-   * @param markdownFile The original markdown file.
-   * @param htmlContent The HTML content to write
-   * @return The created HTML file
-   * @throws IOException if there's an error writing the file
-   */
-  private File createHtmlFile(File markdownFile, String htmlContent) throws IOException {
-    String htmlFileName = markdownFile.getAbsolutePath().replace(".md", ".html");
-    File htmlFile = new File(htmlFileName);
-
-    try (BufferedWriter htmlWriter = new BufferedWriter(new FileWriter(htmlFile))) {
-      htmlWriter.write(htmlContent);
-    }
-
-    return htmlFile;
-  }
-
-  /**
-   * Opens the HTML file in the Eclipse editor.
-   *
-   * @param htmlFile The HTML file to open.
-   * @param fallbackFile The fallback markdown file to open if the HTML file fails.
-   */
-  private void openHtmlFileInEditor(File htmlFile, File fallbackFile) {
+  private void openMarkdownFileInEditor(File markdownFile) {
     SwtUtils.invokeOnDisplayThread(() -> {
       IWorkbenchPage page = UiUtils.getActivePage();
       if (page == null) {
@@ -156,14 +88,9 @@ public class ShowWhatIsNewHandler extends AbstractHandler {
         return;
       }
       try {
-        IDE.openEditor(page, htmlFile.toURI(), HTML_EDITOR_ID, true);
+        IDE.openEditor(page, markdownFile.toURI(), FALLBACK_EDITOR_ID, true);
       } catch (PartInitException e) {
-        // If opening the HTML file fails, fall back to opening the markdown file
-        try {
-          IDE.openEditor(page, fallbackFile.toURI(), FALLBACK_EDITOR_ID, true);
-        } catch (PartInitException e1) {
-          CopilotCore.LOGGER.error(e1);
-        }
+        CopilotCore.LOGGER.error(e);
       }
     });
   }

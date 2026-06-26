@@ -13,6 +13,7 @@ import org.eclipse.tm4e.registry.IGrammarRegistryManager;
 import org.eclipse.tm4e.registry.TMEclipseRegistryPlugin;
 import org.eclipse.tm4e.ui.TMUIPlugin;
 import org.eclipse.tm4e.ui.text.TMPresentationReconciler;
+import org.eclipse.tm4e.ui.themes.ITokenProvider;
 
 /**
  * Utility class for TextMate related operations.
@@ -45,19 +46,40 @@ public class TextMateUtils {
     TMPresentationReconciler reconciler = new TMPresentationReconciler();
     IGrammarRegistryManager mgr = TMEclipseRegistryPlugin.getGrammarRegistryManager();
     IGrammar grammar = null;
+    // Try to get grammar - older TM4E might not have getGrammarForFileExtension
     try {
-      grammar = mgr.getGrammarForFileExtension(resolveFileExtension(lang));
+      // Try newer API first
+      java.lang.reflect.Method method = mgr.getClass().getMethod("getGrammarForFileExtension", String.class);
+      grammar = (IGrammar) method.invoke(mgr, resolveFileExtension(lang));
     } catch (Throwable e) {
-      // getGrammarForFileExtension not exist in org.eclipse.tm4e.registry versions 0.6.5 or earlier, skip the grammar
-      // setting for eclipse 2023-12 or earlier.
+      // Try older API if available
+      try {
+        java.lang.reflect.Method method = mgr.getClass().getMethod("getGrammarForScope", String.class);
+        // Map some common scopes
+        String scope = "source." + resolveFileExtension(lang).toLowerCase();
+        grammar = (IGrammar) method.invoke(mgr, scope);
+      } catch (Throwable e2) {
+        // Ignore - no grammar available
+      }
     }
     reconciler.setGrammar(grammar);
+    // Set theme
     try {
-      // getDefaultTheme with isDark parameter not exist in org.eclipse.tm4e.ui versions 0.6.5 or earlier, skip the
-      // theme setting for eclipse 2023-12 or earlier.
-      reconciler.setTheme(TMUIPlugin.getThemeManager().getDefaultTheme(UiUtils.isDarkTheme()));
+      java.lang.reflect.Method method = TMUIPlugin.getThemeManager().getClass().getMethod("getDefaultTheme", boolean.class);
+      Object themeObj = method.invoke(TMUIPlugin.getThemeManager(), UiUtils.isDarkTheme());
+      if (themeObj instanceof ITokenProvider) {
+        reconciler.setTheme((ITokenProvider) themeObj);
+      }
     } catch (Throwable e) {
-      reconciler.setTheme(TMUIPlugin.getThemeManager().getDefaultTheme());
+      try {
+        java.lang.reflect.Method method = TMUIPlugin.getThemeManager().getClass().getMethod("getDefaultTheme");
+        Object themeObj = method.invoke(TMUIPlugin.getThemeManager());
+        if (themeObj instanceof ITokenProvider) {
+          reconciler.setTheme((ITokenProvider) themeObj);
+        }
+      } catch (Throwable e2) {
+        // Ignore - no theme available
+      }
     }
     return new SourceViewerConfiguration() {
       @Override

@@ -252,7 +252,7 @@ public class ActionBar extends Composite implements NewConversationListener {
     AccessibilityUtils.addAccessibilityNameForUiComponent(tv.getTextWidget(), "ask copilot input text area");
 
     ca = new ContentAssistant();
-    ca.enableAutoActivateCompletionOnType(true);
+    // ca.enableAutoActivateCompletionOnType(true); // Doesn't exist in older versions
     ca.enableCompletionProposalTriggerChars(true);
     ca.enableAutoActivation(true);
     ca.setContentAssistProcessor(new ChatAssistProcessor(tv, chatServiceManager), IDocument.DEFAULT_CONTENT_TYPE);

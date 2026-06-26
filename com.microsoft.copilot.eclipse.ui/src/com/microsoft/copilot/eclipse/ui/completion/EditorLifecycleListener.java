@@ -167,9 +167,9 @@ public class EditorLifecycleListener implements IPartListener2 {
   private boolean connectDocument(IDocument document, IFile file, URI uri) {
     if (file != null) {
       int count = uriActiveCount.getOrDefault(uri, 0);
-      CompletableFuture<LanguageServerWrapper> wrapper = this.languageServer.connectDocument(document, file);
-      // if the document is not connected, the wrapper will be null.
-      if (wrapper != null) {
+      CompletableFuture<org.eclipse.lsp4j.services.LanguageServer> serverFuture = this.languageServer.connectDocument(document, file);
+      // if the document is not connected, the future will be null.
+      if (serverFuture != null) {
         uriActiveCount.put(uri, count + 1);
         return true;
       }

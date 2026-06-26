@@ -316,7 +316,7 @@ public class ChatInputTextViewer extends UndoableTextViewer implements PaintList
   private boolean isLineBreakInCaret() {
     // for both /r/n of windows and /n of Linux, the current character is LF, so just need to check it
     String currentChar = getCurrentChar();
-    return StringUtils.equals(currentChar, StringUtils.LF);
+    return StringUtils.equals(currentChar, "\n");
   }
 
   private boolean isCaretInRange(int begin, int end) {

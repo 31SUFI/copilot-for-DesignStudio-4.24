@@ -363,7 +363,7 @@ public class ConversationPersistenceManager {
    */
   public CompletableFuture<Void> updateThinkingBlockTitle(String conversationId, String turnId, String thinkingBlockId,
       String title) {
-    if (StringUtils.isAnyBlank(conversationId, turnId, thinkingBlockId, title)) {
+    if (StringUtils.isBlank(conversationId) || StringUtils.isBlank(turnId) || StringUtils.isBlank(thinkingBlockId) || StringUtils.isBlank(title)) {
       return CompletableFuture.completedFuture(null);
     }
     return CompletableFuture.runAsync(() -> {
@@ -387,7 +387,7 @@ public class ConversationPersistenceManager {
    * @param thinkingBlockId the thinking block ID
    */
   public CompletableFuture<Void> cancelThinkingBlock(String conversationId, String turnId, String thinkingBlockId) {
-    if (StringUtils.isAnyBlank(conversationId, turnId, thinkingBlockId)) {
+    if (StringUtils.isBlank(conversationId) || StringUtils.isBlank(turnId) || StringUtils.isBlank(thinkingBlockId)) {
       return CompletableFuture.completedFuture(null);
     }
     return CompletableFuture.runAsync(() -> {

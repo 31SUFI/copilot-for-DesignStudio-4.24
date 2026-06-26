@@ -22,9 +22,4 @@ public class LineContentGhostText extends LineContentCodeMining {
     super(position, null);
     this.setLabel(text);
   }
-
-  @Override
-  public boolean isAfterPosition() {
-    return true;
-  }
 }

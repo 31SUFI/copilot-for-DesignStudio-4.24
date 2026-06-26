@@ -77,7 +77,7 @@ public class AnonymizeUtils {
       return value;
     }
     return Arrays.stream(value.split("\\r?\\n")).map(AnonymizeUtils::anonymizePiiData)
-        .collect(Collectors.joining(StringUtils.LF));
+        .collect(Collectors.joining("\n"));
   }
 
   private static String anonymizePiiData(final String input) {

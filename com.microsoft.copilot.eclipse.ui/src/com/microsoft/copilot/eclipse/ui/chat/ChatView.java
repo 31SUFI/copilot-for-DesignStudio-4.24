@@ -15,7 +15,9 @@ import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.jobs.IJobChangeEvent;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.jobs.JobChangeAdapter;
@@ -1232,7 +1234,15 @@ public class ChatView extends ViewPart implements ChatProgressListener, MessageL
     }
     return switch (scope) {
       // take all projects from Eclipse workspace
-      case ALL_PROJECTS -> LSPEclipseUtils.getWorkspaceFolders();
+      case ALL_PROJECTS -> {
+        List<WorkspaceFolder> allProjects = new ArrayList<>();
+        for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
+          if (project.isAccessible()) {
+            allProjects.add(LSPEclipseUtils.toWorkspaceFolder(project));
+          }
+        }
+        yield allProjects;
+      }
 
       // take only projects from selected files/folders
       case REFERENCED_PROJECTS -> ResourceUtils.deriveWorkspaceFoldersFrom(

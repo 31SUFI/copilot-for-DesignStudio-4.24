@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-import org.eclipse.lsp4j.jsonrpc.util.ToStringBuilder;
 import org.eclipse.lsp4j.jsonrpc.validation.NonNull;
 
 /**
@@ -48,7 +47,7 @@ public class DidShowInlineEditParams {
 
   @Override
   public String toString() {
-    return new ToStringBuilder(this).add("item", item).toString();
+    return "DidShowInlineEditParams [item=" + item + "]";
   }
 
   @Override
@@ -87,7 +86,7 @@ public class DidShowInlineEditParams {
 
     @Override
     public String toString() {
-      return new ToStringBuilder(this).add("command", command).toString();
+      return "Item [command=" + command + "]";
     }
 
     @Override
@@ -127,7 +126,7 @@ public class DidShowInlineEditParams {
 
     @Override
     public String toString() {
-      return new ToStringBuilder(this).add("arguments", arguments).toString();
+      return "CommandWrapper [arguments=" + arguments + "]";
     }
 
     @Override

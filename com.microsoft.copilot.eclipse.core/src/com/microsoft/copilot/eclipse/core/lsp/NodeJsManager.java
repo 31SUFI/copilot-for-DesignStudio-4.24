@@ -6,20 +6,9 @@ package com.microsoft.copilot.eclipse.core.lsp;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URL;
-import java.util.Properties;
 
-import org.eclipse.core.runtime.FileLocator;
-import org.eclipse.core.runtime.IPath;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.osgi.service.datalocation.Location;
-import org.eclipse.wildwebdeveloper.embedder.node.Activator;
-import org.eclipse.wildwebdeveloper.embedder.node.CompressUtils;
 
 /**
  * Utility class to manage Node.js installation.
@@ -29,8 +18,6 @@ public class NodeJsManager {
   private NodeJsManager() {
     // Prevent instantiation
   }
-
-  private static final String NODE_ROOT_DIRECTORY = ".node";
 
   private static final String MACOS_DSCL_SHELL_PREFIX = "UserShell: ";
 
@@ -46,16 +33,10 @@ public class NodeJsManager {
 
   private static final String NODE_NAME = "node";
 
-  private static Properties cachedNodeJsInfoProperties;
-  private static final Object EXPAND_LOCK = new Object();
-
   /**
    * Finds Node.js executable installed in following list of locations:
    * <ul>
    * <li>System property <code>org.eclipse.wildwebdeveloper.nodeJSLocation</code></li>
-   * <li>Platform Install Location</li>
-   * <li>Platform User Location</li>
-   * <li>WWD Node bundle configuration location</li>
    * <li>OS dependent default installation path</li>
    * </ul>
    *
@@ -63,11 +44,6 @@ public class NodeJsManager {
    */
   public static File getNodeJsLocation() {
     File nodeJsLocation = getNodeJsFromSystemProperty();
-    if (nodeJsLocation != null) {
-      return nodeJsLocation;
-    }
-
-    nodeJsLocation = getNodeJsFromInfoProperties();
     if (nodeJsLocation != null) {
       return nodeJsLocation;
     }
@@ -88,46 +64,6 @@ public class NodeJsManager {
       if (validateNodeVersion(nodejs)) {
         return nodejs;
       }
-    }
-    return null;
-  }
-
-  private static File getNodeJsFromInfoProperties() {
-    Properties properties = getNodeJsInfoProperties();
-    File nodeJsLocation = null;
-    if (properties != null) {
-      File nodePath = probeNodeJsExacutable(properties);
-      if (nodePath != null && nodePath.exists() && nodePath.canRead() && nodePath.canExecute()) {
-        File exe = new File(nodePath.getParent(), NODE_NAME);
-        if (exe.canExecute()) {
-          nodeJsLocation = exe;
-        } else if (Platform.OS_WIN32.equals(Platform.getOS())) {
-          exe = new File(nodePath.getParent(), NODE_NAME + ".exe");
-          if (exe.canExecute()) {
-            nodeJsLocation = exe;
-          }
-        }
-      } else {
-        try {
-          File installationPath = probeNodeJsInstallLocation();
-          if (installationPath != null) {
-            nodePath = new File(installationPath, properties.getProperty("nodePath"));
-            synchronized (EXPAND_LOCK) {
-              if (!nodePath.exists() || !nodePath.canRead() || !nodePath.canExecute()) {
-                CompressUtils.unarchive(FileLocator.find(Activator.getDefault().getBundle(),
-                    new Path(properties.getProperty("archiveFile"))), installationPath);
-              }
-            }
-            nodeJsLocation = nodePath;
-          }
-        } catch (IOException e) {
-          Activator.getDefault().getLog().log(new Status(IStatus.ERROR, Activator.PLUGIN_ID, e.getMessage(), e));
-        }
-      }
-    }
-
-    if (validateNodeVersion(nodeJsLocation)) {
-      return nodeJsLocation;
     }
     return null;
   }
@@ -164,88 +100,10 @@ public class NodeJsManager {
     return null;
   }
 
-  private static Properties getNodeJsInfoProperties() {
-    if (cachedNodeJsInfoProperties == null) {
-      URL nodeJsInfo = FileLocator.find(Activator.getDefault().getBundle(), new Path("nodejs-info.properties"));
-      if (nodeJsInfo != null) {
-        try (InputStream infoStream = nodeJsInfo.openStream()) {
-          Properties properties = new Properties();
-          properties.load(infoStream);
-          cachedNodeJsInfoProperties = properties;
-        } catch (IOException e) {
-          Activator.getDefault().getLog().log(new Status(IStatus.ERROR, Activator.PLUGIN_ID, e.getMessage(), e));
-        }
-      }
-    }
-    return cachedNodeJsInfoProperties;
-  }
-
-  private static final File probeNodeJsInstallLocation() {
-    File[] nodeJsLocations = getOrderedInstallationLocations();
-    for (File installationPath : nodeJsLocations) {
-      if (probeDirectoryForInstallation(installationPath)) {
-        return installationPath;
-      }
-    }
-    return null;
-  }
-
-  private static final boolean probeDirectoryForInstallation(File directory) {
-    if (directory == null) {
-      return false;
-    }
-    if (directory.exists() && directory.isDirectory() && directory.canWrite() && directory.canExecute()) {
-      return true;
-    }
-    return probeDirectoryForInstallation(directory.getParentFile());
-  }
-
-  private static final File probeNodeJsExacutable(Properties properties) {
-    File[] nodeJsLocations = getOrderedInstallationLocations();
-    for (File installationPath : nodeJsLocations) {
-      File nodePath = getNodeJsExecutable(installationPath, properties);
-      if (nodePath != null) {
-        return nodePath;
-      }
-    }
-    return null;
-  }
-
-  private static final File[] getOrderedInstallationLocations() {
-    return new File[] { toFile(Platform.getInstallLocation(), NODE_ROOT_DIRECTORY), // Platform Install Location
-        toFile(Platform.getUserLocation(), NODE_ROOT_DIRECTORY), // Platform User Location
-        toFile(Platform.getStateLocation(Activator.getDefault().getBundle())) // Default
-    };
-  }
-
-  private static final File toFile(Location location, String binDirectory) {
-    File installLocation = location != null && location.getURL() != null ? new File(location.getURL().getFile()) : null;
-    if (installLocation != null && binDirectory != null) {
-      installLocation = new File(installLocation, binDirectory);
-    }
-    return installLocation;
-  }
-
-  private static final File toFile(IPath locationPath) {
-    return locationPath != null ? locationPath.toFile() : null;
-  }
-
-  private static final File getNodeJsExecutable(File installationLocation, Properties properties) {
-    if (installationLocation != null) {
-      File nodePath = new File(installationLocation, properties.getProperty("nodePath"));
-      if (nodePath.exists() && nodePath.canRead() && nodePath.canExecute()) {
-        return nodePath;
-      }
-    }
-    return null;
-  }
-
   private static String getDefaultShellMac() {
     String[] command = { "/bin/bash", "-c", "-l", "dscl . -read ~/ UserShell" };
     String res = executeCommand(command);
     if (res == null || !res.startsWith(MACOS_DSCL_SHELL_PREFIX)) {
-      Activator.getDefault().getLog().log(new Status(IStatus.ERROR,
-          Activator.getDefault().getBundle().getSymbolicName(), "Cannot find default shell. Use '/bin/zsh' instead."));
       return "/bin/zsh"; // Default shell since macOS 10.15
     }
     res = res.substring(MACOS_DSCL_SHELL_PREFIX.length());
@@ -290,8 +148,6 @@ public class NodeJsManager {
       }
       return minorVersion >= REQUIRED_MINIMUM_MINOR_VERSION;
     } catch (Exception e) {
-      Activator.getDefault().getLog().log(new Status(IStatus.ERROR,
-          Activator.getDefault().getBundle().getSymbolicName(), "Failed to parse Node.js version: " + nodeVersion, e));
       return false;
     }
   }
@@ -308,8 +164,7 @@ public class NodeJsManager {
         new InputStreamReader(Runtime.getRuntime().exec(command).getInputStream()))) {
       result = reader.readLine();
     } catch (IOException e) {
-      Activator.getDefault().getLog()
-          .log(new Status(IStatus.ERROR, Activator.getDefault().getBundle().getSymbolicName(), e.getMessage(), e));
+      // Ignore
     }
     return result;
   }

@@ -88,7 +88,7 @@ public class CopilotCore extends Plugin {
         throw ex;
       }
 
-      LanguageServerWrapper wrapper = LanguageServiceAccessor.startLanguageServer(serverDef);
+      LanguageServerWrapper wrapper = new LanguageServerWrapper(null, serverDef);
       this.copilotLanguageServer = new CopilotLanguageServerConnection(wrapper);
       this.authStatusManager = new AuthStatusManager(this.copilotLanguageServer);
       this.completionProvider = new CompletionProvider(this.copilotLanguageServer, authStatusManager);

@@ -174,18 +174,18 @@ public class GetErrorsTool extends BaseTool {
         IFile file = FileUtils.getFileFromPath(filePath, true);
 
         if (file == null || !file.exists()) {
-          toolResult.append("Resource not found for filePath: ").append(filePath).append(StringUtils.LF);
+          toolResult.append("Resource not found for filePath: ").append(filePath).append("\n");
           continue;
         }
 
         IMarker[] markers = file.findMarkers(IMarker.PROBLEM, true, IResource.DEPTH_ZERO);
         for (IMarker marker : markers) {
           if (marker.getAttribute(IMarker.SEVERITY, IMarker.SEVERITY_INFO) == IMarker.SEVERITY_ERROR) {
-            toolResult.append(marker.toString()).append(StringUtils.LF);
+            toolResult.append(marker.toString()).append("\n");
           }
         }
       } catch (CoreException e) {
-        toolResult.append("Failed on file: ").append(filePath).append(e.getMessage()).append(StringUtils.LF);
+        toolResult.append("Failed on file: ").append(filePath).append(e.getMessage()).append("\n");
         hasException = true;
       }
     }

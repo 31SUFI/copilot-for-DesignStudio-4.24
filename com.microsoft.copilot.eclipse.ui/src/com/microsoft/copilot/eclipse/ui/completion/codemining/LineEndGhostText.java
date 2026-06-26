@@ -22,9 +22,4 @@ public class LineEndGhostText extends LineEndCodeMining {
     super(document, line, provider);
     this.setLabel(text);
   }
-
-  @Override
-  public boolean isAfterPosition() {
-    return true;
-  }
 }

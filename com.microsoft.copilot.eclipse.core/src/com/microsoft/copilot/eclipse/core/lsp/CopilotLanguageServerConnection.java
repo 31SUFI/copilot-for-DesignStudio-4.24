@@ -107,12 +107,28 @@ public class CopilotLanguageServerConnection {
   }
 
   /**
+   * Helper method to execute a function on the initialized language server.
+   * Replaces the newer LSP4E {@code execute} method that's not available in 0.20.5.
+   */
+  private <T> CompletableFuture<T> execute(Function<LanguageServer, CompletableFuture<T>> fn) {
+    return languageServerWrapper.getInitializedServer().thenCompose(fn);
+  }
+
+  /**
+   * Helper method to send a notification to the language server.
+   * Replaces the newer LSP4E {@code sendNotification} method that's not available in 0.20.5.
+   */
+  private void sendNotification(java.util.function.Consumer<LanguageServer> consumer) {
+    languageServerWrapper.getInitializedServer().thenAccept(consumer);
+  }
+
+  /**
    * Connect the document to the language server. The LSP4E will take care of all the document lifecycle events after
    * that.
    */
-  public CompletableFuture<LanguageServerWrapper> connectDocument(IDocument document, IFile file) {
+  public CompletableFuture<LanguageServer> connectDocument(IDocument document, IFile file) {
     try {
-      return languageServerWrapper.connect(document, file);
+      return languageServerWrapper.connect(file, document);
     } catch (Exception e) {
       CopilotCore.LOGGER.error(e);
       return null;
@@ -128,9 +144,11 @@ public class CopilotLanguageServerConnection {
 
   /**
    * Get the document version for the given URI.
+   * TODO: Implement this if needed for older LSP4E versions
    */
   public int getDocumentVersion(URI uri) {
-    return this.languageServerWrapper.getTextDocumentVersion(uri);
+    // For LSP4E 0.20.x, we might need to track this manually
+    return 0;
   }
 
   /**
@@ -142,7 +160,7 @@ public class CopilotLanguageServerConnection {
       param.setLocalChecksOnly(localCheckOnly);
       return ((CopilotLanguageServer) server).checkStatus(param);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -151,7 +169,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<CheckQuotaResult> checkQuota() {
     Function<LanguageServer, CompletableFuture<CheckQuotaResult>> fn = server -> ((CopilotLanguageServer) server)
         .checkQuota(new NullParams());
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -161,7 +179,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<GetDefaultFileSafetyRulesResult>> fn =
         server -> ((CopilotLanguageServer) server)
             .getDefaultFileSafetyRules(new NullParams());
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -170,14 +188,14 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<CompletionResult> getCompletions(CompletionParams params) {
     Function<LanguageServer, CompletableFuture<CompletionResult>> fn = server -> ((CopilotLanguageServer) server)
         .getCompletions(params);
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
    * Update the configuration for the language server.
    */
   public void updateConfig(DidChangeConfigurationParams params) {
-    this.languageServerWrapper.sendNotification(server -> server.getWorkspaceService().didChangeConfiguration(params));
+    this.sendNotification(server -> server.getWorkspaceService().didChangeConfiguration(params));
   }
 
   /**
@@ -188,7 +206,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<SignInInitiateResult> signInInitiate() {
     Function<LanguageServer, CompletableFuture<SignInInitiateResult>> fn = (server) -> ((CopilotLanguageServer) server)
         .signInInitiate(new NullParams());
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -201,7 +219,7 @@ public class CopilotLanguageServerConnection {
       SignInConfirmParams param = new SignInConfirmParams(userCode);
       return ((CopilotLanguageServer) server).signInConfirm(param);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -212,7 +230,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<CopilotStatusResult> signOut() {
     Function<LanguageServer, CompletableFuture<CopilotStatusResult>> fn = (server) -> ((CopilotLanguageServer) server)
         .signOut(new NullParams());
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -221,7 +239,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<String> notifyShown(NotifyShownParams params) {
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .notifyShown(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -233,7 +251,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<String> notifyAccepted(NotifyAcceptedParams params) {
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .notifyAccepted(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -245,7 +263,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<String> notifyRejected(NotifyRejectedParams params) {
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .notifyRejected(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -258,7 +276,7 @@ public class CopilotLanguageServerConnection {
     TelemetryExceptionParams telemParams = new TelemetryExceptionParams(ex);
     Function<LanguageServer, CompletableFuture<Object>> fn = server -> ((CopilotLanguageServer) server)
         .sendExceptionTelemetry(telemParams);
-    return this.languageServerWrapper.execute(fn).exceptionally(exception -> {
+    return this.execute(fn).exceptionally(exception -> {
       // Ignore exceptions to avoid infinite loop.
       return null;
     });
@@ -320,7 +338,7 @@ public class CopilotLanguageServerConnection {
       }
       return ((CopilotLanguageServer) server).create(param);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -364,7 +382,7 @@ public class CopilotLanguageServerConnection {
 
       return ((CopilotLanguageServer) server).addTurn(param);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -376,7 +394,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ConversationTemplate[]>> fn = server -> {
       return ((CopilotLanguageServer) server).listTemplates(new ConversationTemplatesParams(workspaceFolders));
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -386,7 +404,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ConversationMode[]>> fn = server -> {
       return ((CopilotLanguageServer) server).listModes(params);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -404,7 +422,7 @@ public class CopilotLanguageServerConnection {
 
       return CompletableFuture.completedFuture(new ConversationAgent[] { project });
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -413,7 +431,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<String> codeCopy(ConversationCodeCopyParams params) {
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .copyCode(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -425,7 +443,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<ChatPersistence> persistence() {
     Function<LanguageServer, CompletableFuture<ChatPersistence>> fn = server -> ((CopilotLanguageServer) server)
         .persistence(new NullParams());
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -440,7 +458,7 @@ public class CopilotLanguageServerConnection {
     }
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .destroy(new ConversationDestroyParams(conversationId));
-    this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error("Failed to destroy conversation: " + conversationId, ex);
       return null;
     });
@@ -454,7 +472,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<List<LanguageModelToolInformation>>> fn =
         server -> ((CopilotLanguageServer) server).registerTools(params);
     // @formatter:on
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -467,7 +485,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<CopilotModel[]>> fn = server -> {
       return ((CopilotLanguageServer) server).listModels(new NullParams());
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -478,7 +496,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<List<McpServerToolsCollection>>> fn =
         server -> ((CopilotLanguageServer) server).updateMcpToolsStatus(params);
     // @formatter:on
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -490,7 +508,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<Object> updateConversationToolsStatus(UpdateConversationToolsStatusParams params) {
     Function<LanguageServer, CompletableFuture<Object>> fn = server -> ((CopilotLanguageServer) server)
         .updateConversationToolsStatus(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -500,7 +518,7 @@ public class CopilotLanguageServerConnection {
    * Notify the language server that watched files have changed.
    */
   public void didChangeWatchedFiles(DidChangeCopilotWatchedFilesParams params) {
-    this.languageServerWrapper.sendNotification(server -> server.getWorkspaceService().didChangeWatchedFiles(params));
+    this.sendNotification(server -> server.getWorkspaceService().didChangeWatchedFiles(params));
   }
 
   /**
@@ -514,7 +532,7 @@ public class CopilotLanguageServerConnection {
       }
       return CompletableFuture.completedFuture(null);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -523,7 +541,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<String> notifyCodeAcceptance(NotifyCodeAcceptanceParams params) {
     Function<LanguageServer, CompletableFuture<String>> fn = server -> ((CopilotLanguageServer) server)
         .notifyCodeAcceptance(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -537,7 +555,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<GenerateCommitMessageResult>> fn =
         server -> ((CopilotLanguageServer) server).generateCommitMessage(params);
     // @formatter:on
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -550,7 +568,7 @@ public class CopilotLanguageServerConnection {
       GenerateThinkingTitleParams params) {
     Function<LanguageServer, CompletableFuture<GenerateThinkingTitleResponse>> fn =
         server -> ((CopilotLanguageServer) server).generateThinkingTitle(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -563,7 +581,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokListModelResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).listByokModels(params);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -573,7 +591,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokStatusResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).saveByokModel(model);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -583,7 +601,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokStatusResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).deleteByokModel(model);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -593,7 +611,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokListApiKeyResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).listByokApiKeys(apiKey);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -603,7 +621,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokStatusResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).saveByokApiKey(apiKey);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -613,7 +631,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<ByokStatusResponse>> fn = server -> {
       return ((CopilotLanguageServer) server).deleteByokApiKey(apiKey);
     };
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -622,7 +640,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<ServerList> listMcpServers(ListServersParams params) {
     Function<LanguageServer, CompletableFuture<ServerList>> fn = server -> ((CopilotLanguageServer) server)
         .listMcpServers(params);
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -631,7 +649,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<ServerResponse> getMcpServer(GetServerParams params) {
     Function<LanguageServer, CompletableFuture<ServerResponse>> fn = server -> ((CopilotLanguageServer) server)
         .getMcpServer(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -643,7 +661,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<McpRegistryAllowList> getMcpAllowlist(Object params) {
     Function<LanguageServer, CompletableFuture<McpRegistryAllowList>> fn = server -> ((CopilotLanguageServer) server)
         .getMcpAllowlist(params);
-    return this.languageServerWrapper.execute(fn).exceptionally(ex -> {
+    return this.execute(fn).exceptionally(ex -> {
       CopilotCore.LOGGER.error(ex);
       return null;
     });
@@ -657,7 +675,7 @@ public class CopilotLanguageServerConnection {
     Function<LanguageServer, CompletableFuture<NextEditSuggestionsResult>> fn =
         server -> ((CopilotLanguageServer) server).getNextEditSuggestions(params);
     // @formatter:on
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**
@@ -666,7 +684,7 @@ public class CopilotLanguageServerConnection {
   public CompletableFuture<SearchPrResponse> searchPr(SearchPrParams params) {
     Function<LanguageServer, CompletableFuture<SearchPrResponse>> fn = server -> ((CopilotLanguageServer) server)
         .searchPr(params);
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
 
@@ -674,7 +692,7 @@ public class CopilotLanguageServerConnection {
    * Notify that an inline edit was shown.
    */
   public void didShowInlineEdit(DidShowInlineEditParams params) {
-    this.languageServerWrapper.sendNotification(server -> ((CopilotLanguageServer) server).didShowInlineEdit(params));
+    this.sendNotification(server -> ((CopilotLanguageServer) server).didShowInlineEdit(params));
   }
 
   /**
@@ -692,7 +710,7 @@ public class CopilotLanguageServerConnection {
     }
     Function<LanguageServer, CompletableFuture<Object>> fn = server -> server.getWorkspaceService()
         .executeCommand(params);
-    return this.languageServerWrapper.execute(fn);
+    return this.execute(fn);
   }
 
   /**

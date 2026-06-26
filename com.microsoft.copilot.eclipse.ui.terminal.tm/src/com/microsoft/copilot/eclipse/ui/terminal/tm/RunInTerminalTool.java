@@ -94,7 +94,7 @@ public class RunInTerminalTool implements IRunInTerminalTool {
       if (!commandState.useMarker()) {
         // Retain only the last line (prompt) in the output buffer
         if (!sb.isEmpty()) {
-          int lastLineStart = sb.lastIndexOf(StringUtils.LF);
+          int lastLineStart = sb.lastIndexOf("\n");
           if (lastLineStart > 0) {
             sb.delete(0, lastLineStart);
           }
@@ -158,7 +158,6 @@ public class RunInTerminalTool implements IRunInTerminalTool {
     Map<String, Object> properties = new HashMap<>();
 
     properties.put(ITerminalsConnectorConstants.PROP_ENCODING, "UTF-8");
-    properties.put(ITerminalsConnectorConstants.PROP_TITLE_DISABLE_ANSI_TITLE, true);
     if (StringUtils.isNotBlank(workingDirectory)) {
       properties.put(ITerminalsConnectorConstants.PROP_PROCESS_WORKING_DIR, workingDirectory);
     }

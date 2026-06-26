@@ -18,15 +18,14 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.events.DisposeListener;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.terminal.connector.ITerminalControl;
-import org.eclipse.terminal.control.ITerminalViewControl;
-import org.eclipse.terminal.view.core.ITerminalService;
-import org.eclipse.terminal.view.core.ITerminalServiceOutputStreamMonitorListener;
-import org.eclipse.terminal.view.core.ITerminalsConnectorConstants;
-import org.eclipse.terminal.view.core.internal.CoreBundleActivator;
-import org.eclipse.terminal.view.ui.IPreferenceKeys;
-import org.eclipse.terminal.view.ui.IUIConstants;
-import org.eclipse.terminal.view.ui.internal.UIPlugin;
+import org.eclipse.tm.terminal.connector.ITerminalControl;
+import org.eclipse.tm.terminal.control.ITerminalViewControl;
+import org.eclipse.tm.terminal.view.core.ITerminalService;
+import org.eclipse.tm.terminal.view.core.ITerminalsConnectorConstants;
+import org.eclipse.tm.terminal.view.core.activator.CoreBundleActivator;
+import org.eclipse.tm.terminal.view.ui.IPreferenceKeys;
+import org.eclipse.tm.terminal.view.ui.IUIConstants;
+import org.eclipse.tm.terminal.view.ui.internal.UIPlugin;
 import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPage;
@@ -154,57 +153,53 @@ public class RunInTerminalTool implements IRunInTerminalTool {
   }
 
   @Override
-  public Map<String, Object> prepareTerminalProperties(boolean runInBackground, String executionId,
-      String workingDirectory) {
-    Map<String, Object> properties = new HashMap<>();
+	public Map<String, Object> prepareTerminalProperties(boolean runInBackground, String executionId,
+			String workingDirectory) {
+		Map<String, Object> properties = new HashMap<>();
 
-    properties.put(ITerminalsConnectorConstants.PROP_ENCODING, "UTF-8");
-    properties.put(ITerminalsConnectorConstants.PROP_TITLE_DISABLE_ANSI_TITLE, true);
-    if (StringUtils.isNotBlank(workingDirectory)) {
-      properties.put(ITerminalsConnectorConstants.PROP_PROCESS_WORKING_DIR, workingDirectory);
-    }
+		properties.put(ITerminalsConnectorConstants.PROP_ENCODING, "UTF-8");
+		properties.put(ITerminalsConnectorConstants.PROP_TITLE_DISABLE_ANSI_TITLE, true);
+		if (StringUtils.isNotBlank(workingDirectory)) {
+			properties.put(ITerminalsConnectorConstants.PROP_PROCESS_WORKING_DIR, workingDirectory);
+		}
 
-    if (Platform.getOS().equals(Platform.OS_WIN32)) {
-      properties.put(ITerminalsConnectorConstants.PROP_PROCESS_PATH, "powershell.exe");
-      String scriptPath = ShellIntegrationScripts.getPowerShellScriptPath();
-      if (scriptPath != null) {
-        String[] environment = new String[] { POWERSHELL_SCRIPT_ENV + "=" + scriptPath };
-        String args = "-NoExit -ExecutionPolicy Bypass -Command \". $env:" + POWERSHELL_SCRIPT_ENV + "\"";
-        properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ENVIRONMENT, environment);
-        properties.put(ITerminalsConnectorConstants.PROP_PROCESS_MERGE_ENVIRONMENT, true);
-        properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, args);
-      }
-    } else if (Platform.getOS().equals(Platform.OS_LINUX)) {
-      properties.put(ITerminalsConnectorConstants.PROP_PROCESS_PATH, "/bin/bash");
-      String scriptPath = ShellIntegrationScripts.getBashScriptPath();
-      if (scriptPath != null) {
-        properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, "--init-file \"" + scriptPath + "\" -i");
-      }
-    } else {
-      // macOS or other Unix-like: keep existing behavior, only set args if empty
-      String args = UIPlugin.getScopedPreferences()
-          .getString(IPreferenceKeys.PREF_LOCAL_TERMINAL_DEFAULT_SHELL_UNIX_ARGS);
-      if (StringUtils.isBlank(args)) {
-        properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, "-l");
-      }
-    }
+		if (Platform.getOS().equals(Platform.OS_WIN32)) {
+			properties.put(ITerminalsConnectorConstants.PROP_PROCESS_PATH, "powershell.exe");
+			String scriptPath = ShellIntegrationScripts.getPowerShellScriptPath();
+			if (scriptPath != null) {
+				String[] environment = new String[] { POWERSHELL_SCRIPT_ENV + "=" + scriptPath };
+				String args = "-NoExit -ExecutionPolicy Bypass -Command \". $env:" + POWERSHELL_SCRIPT_ENV + "\"";
+				properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ENVIRONMENT, environment);
+				properties.put(ITerminalsConnectorConstants.PROP_PROCESS_MERGE_ENVIRONMENT, true);
+				properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, args);
+			}
+		} else if (Platform.getOS().equals(Platform.OS_LINUX)) {
+			properties.put(ITerminalsConnectorConstants.PROP_PROCESS_PATH, "/bin/bash");
+			String scriptPath = ShellIntegrationScripts.getBashScriptPath();
+			if (scriptPath != null) {
+				properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, "--init-file \"" + scriptPath + "\" -i");
+			}
+		} else {
+			// macOS or other Unix-like: keep existing behavior, only set args if empty
+			String args = UIPlugin.getScopedPreferences()
+					.getString(IPreferenceKeys.PREF_LOCAL_TERMINAL_DEFAULT_SHELL_UNIX_ARGS);
+			if (StringUtils.isBlank(args)) {
+				properties.put(ITerminalsConnectorConstants.PROP_PROCESS_ARGS, "-l");
+			}
+		}
 
-    properties.put(ITerminalsConnectorConstants.PROP_FORCE_NEW, true);
-    properties.put(ITerminalsConnectorConstants.PROP_DELEGATE_ID,
-        "org.eclipse.terminal.connector.local.launcher.local");
+		properties.put(ITerminalsConnectorConstants.PROP_FORCE_NEW, true);
+		properties.put(ITerminalsConnectorConstants.PROP_DELEGATE_ID,
+				"org.eclipse.tm.terminal.connector.local.launcher.local");
 
-    if (runInBackground) {
-      properties.put(ITerminalsConnectorConstants.PROP_TITLE, buildBackgroundTerminalTitle(executionId));
-      properties.put(ITerminalsConnectorConstants.PROP_STDOUT_LISTENERS,
-          new ITerminalServiceOutputStreamMonitorListener[] { buildOutputStreamMonitorListener(true, executionId) });
-    } else {
-      properties.put(ITerminalsConnectorConstants.PROP_TITLE, "Copilot");
-      properties.put(ITerminalsConnectorConstants.PROP_STDOUT_LISTENERS,
-          new ITerminalServiceOutputStreamMonitorListener[] { buildOutputStreamMonitorListener(false, null) });
-    }
+		if (runInBackground) {
+			properties.put(ITerminalsConnectorConstants.PROP_TITLE, buildBackgroundTerminalTitle(executionId));
+		} else {
+			properties.put(ITerminalsConnectorConstants.PROP_TITLE, "Copilot");
+		}
 
-    return properties;
-  }
+		return properties;
+	}
 
   @Override
   public StringBuilder getBackgroundCommandOutput(String executionId) {
@@ -326,7 +321,8 @@ public class RunInTerminalTool implements IRunInTerminalTool {
     return ref.get();
   }
 
-  private ITerminalServiceOutputStreamMonitorListener buildOutputStreamMonitorListener(boolean isBackground,
+  // TODO: Implement output monitoring for older TM Terminal versions
+  /*private ITerminalServiceOutputStreamMonitorListener buildOutputStreamMonitorListener(boolean isBackground,
       String executionId) {
     StringBuilder output = isBackground ? new StringBuilder() : sb;
     if (isBackground) {
@@ -356,7 +352,7 @@ public class RunInTerminalTool implements IRunInTerminalTool {
         handleCompletionResult(commandState, completionResult);
       }
     };
-  }
+  }*/
 
   private void handleCompletionResult(ForegroundCommand commandState, CompletionCheckResult completionResult) {
     if (completionResult.state() == CompletionCheckState.INCOMPLETE) {
