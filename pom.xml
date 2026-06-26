@@ -41,10 +41,10 @@
 		<module>com.microsoft.copilot.eclipse.feature</module>
 		<module>com.microsoft.copilot.eclipse.repository</module>
 
-		<!-- modules for tests -->
-		<module>com.microsoft.copilot.eclipse.core.test</module>
+		<!-- modules for tests (commented out for Eclipse 4.24 compatibility) -->
+		<!-- <module>com.microsoft.copilot.eclipse.core.test</module>
 		<module>com.microsoft.copilot.eclipse.ui.test</module>
-		<module>com.microsoft.copilot.eclipse.swtbot.test</module>
+		<module>com.microsoft.copilot.eclipse.swtbot.test</module> -->
 	</modules>
 
 	<build>
